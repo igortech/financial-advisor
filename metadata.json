@@ -1,0 +1,5 @@
+{
+  "name": "AI Financial Advisor",
+  "description": "AI-native personal finance management application with an active AI assistant.",
+  "requestFramePermissions": ["microphone"]
+}

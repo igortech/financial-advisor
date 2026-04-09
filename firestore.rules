@@ -1,0 +1,298 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - name: string (required)
+    //   - createdAt: string (required)
+    //
+    // Collection: accounts
+    // Document ID: {accountId}
+    // Fields:
+    //   - id: string (required)
+    //   - uid: string (required)
+    //   - name: string (required)
+    //   - type: string (required, enum)
+    //   - balance: number (required)
+    //   - currency: string (required)
+    //   - createdAt: string (required)
+    //
+    // Collection: categories
+    // Document ID: {categoryId}
+    // Fields:
+    //   - id: string (required)
+    //   - uid: string (required)
+    //   - name: string (required)
+    //   - type: string (required, enum)
+    //   - color: string (required)
+    //   - icon: string (required)
+    //   - createdAt: string (required)
+    //
+    // Collection: transactions
+    // Document ID: {transactionId}
+    // Fields:
+    //   - id: string (required)
+    //   - uid: string (required)
+    //   - date: string (required)
+    //   - amount: number (required)
+    //   - type: string (required, enum)
+    //   - categoryId: string (required)
+    //   - accountId: string (required)
+    //   - description: string (required)
+    //   - source: string (required, enum)
+    //   - linkedGoalId: string (optional)
+    //   - linkedObligationId: string (optional)
+    //   - aiSuggestedCategory: string (optional)
+    //   - createdAt: string (required)
+    //
+    // Collection: goals
+    // Document ID: {goalId}
+    // Fields:
+    //   - id: string (required)
+    //   - uid: string (required)
+    //   - name: string (required)
+    //   - targetAmount: number (required)
+    //   - currentAmount: number (required)
+    //   - targetDate: string (required)
+    //   - monthlyContribution: number (required)
+    //   - autoTransfer: boolean (required)
+    //   - priority: number (required)
+    //   - status: string (required, enum)
+    //   - aiProjectedDate: string (optional)
+    //   - createdAt: string (required)
+    //
+    // Collection: obligations
+    // Document ID: {obligationId}
+    // Fields:
+    //   - id: string (required)
+    //   - uid: string (required)
+    //   - name: string (required)
+    //   - type: string (required, enum)
+    //   - amount: number (required)
+    //   - frequency: string (required, enum)
+    //   - nextPaymentDate: string (required)
+    //   - totalDebt: number (optional)
+    //   - interestRate: number (optional)
+    //   - endDate: string (optional)
+    //   - accountId: string (required)
+    //   - status: string (required, enum)
+    //   - createdAt: string (required)
+    //
+    // Collection: budgets
+    // Document ID: {budgetId}
+    // Fields:
+    //   - id: string (required)
+    //   - uid: string (required)
+    //   - month: string (required)
+    //   - categoryId: string (required)
+    //   - limit: number (required)
+    //   - spent: number (required)
+    //   - createdAt: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+    
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+    
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+    
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(field) {
+      return !(field in request.resource.data) || request.resource.data[field] is number;
+    }
+    
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'name', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.email is string && isValidEmail(data.email) && data.email.size() < 150 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidAccount(data) {
+      return hasRequiredFields(['id', 'uid', 'name', 'type', 'balance', 'currency', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 100 &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.type in ['checking', 'savings', 'credit', 'cash', 'investment'] &&
+             data.balance is number &&
+             data.currency is string && data.currency.size() > 0 && data.currency.size() < 10 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidCategory(data) {
+      return hasRequiredFields(['id', 'uid', 'name', 'type', 'color', 'icon', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 100 &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.type in ['income', 'expense'] &&
+             data.color is string && data.color.size() > 0 && data.color.size() < 20 &&
+             data.icon is string && data.icon.size() > 0 && data.icon.size() < 50 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidTransaction(data) {
+      return hasRequiredFields(['id', 'uid', 'date', 'amount', 'type', 'categoryId', 'accountId', 'description', 'source', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 100 &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             isValidDateString(data.date) &&
+             data.amount is number && data.amount >= 0 &&
+             data.type in ['income', 'expense', 'transfer'] &&
+             data.categoryId is string && data.categoryId.size() > 0 && data.categoryId.size() < 100 &&
+             data.accountId is string && data.accountId.size() > 0 && data.accountId.size() < 100 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.source in ['manual', 'import', 'recurring'] &&
+             isValidOptionalString('linkedGoalId', 1, 100) &&
+             isValidOptionalString('linkedObligationId', 1, 100) &&
+             isValidOptionalString('aiSuggestedCategory', 1, 100) &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidGoal(data) {
+      return hasRequiredFields(['id', 'uid', 'name', 'targetAmount', 'currentAmount', 'targetDate', 'monthlyContribution', 'autoTransfer', 'priority', 'status', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 100 &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.targetAmount is number && data.targetAmount > 0 &&
+             data.currentAmount is number && data.currentAmount >= 0 &&
+             isValidDateString(data.targetDate) &&
+             data.monthlyContribution is number && data.monthlyContribution >= 0 &&
+             data.autoTransfer is bool &&
+             data.priority is number && data.priority >= 1 &&
+             data.status in ['active', 'paused', 'completed', 'cancelled'] &&
+             isValidOptionalString('aiProjectedDate', 1, 100) &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidObligation(data) {
+      return hasRequiredFields(['id', 'uid', 'name', 'type', 'amount', 'frequency', 'nextPaymentDate', 'accountId', 'status', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 100 &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.type in ['rent', 'loan', 'subscription', 'debt', 'other'] &&
+             data.amount is number && data.amount >= 0 &&
+             data.frequency in ['monthly', 'weekly', 'quarterly', 'once'] &&
+             isValidDateString(data.nextPaymentDate) &&
+             isValidOptionalNumber('totalDebt') &&
+             isValidOptionalNumber('interestRate') &&
+             isValidOptionalString('endDate', 1, 100) &&
+             data.accountId is string && data.accountId.size() > 0 && data.accountId.size() < 100 &&
+             data.status in ['active', 'completed', 'overdue'] &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidBudget(data) {
+      return hasRequiredFields(['id', 'uid', 'month', 'categoryId', 'limit', 'spent', 'createdAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 100 &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.month is string && data.month.matches("^\\d{4}-\\d{2}$") &&
+             data.categoryId is string && data.categoryId.size() > 0 && data.categoryId.size() < 100 &&
+             data.limit is number && data.limit >= 0 &&
+             data.spent is number && data.spent >= 0 &&
+             isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && uidUnchanged();
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(userId);
+    }
+
+    match /accounts/{accountId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidAccount(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidAccount(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isDocOwner();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidCategory(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidCategory(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isDocOwner();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidTransaction(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isDocOwner();
+    }
+
+    match /goals/{goalId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidGoal(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidGoal(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isDocOwner();
+    }
+
+    match /obligations/{obligationId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidObligation(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidObligation(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isDocOwner();
+    }
+
+    match /budgets/{budgetId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidBudget(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidBudget(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isDocOwner();
+    }
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "createdAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "A financial account (e.g., Checking, Savings, Credit Card).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["checking", "savings", "credit", "cash", "investment"] },
+        "balance": { "type": "number" },
+        "currency": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "name", "type", "balance", "currency", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "A category for transactions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "color": { "type": "string" },
+        "icon": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "name", "type", "color", "icon", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["income", "expense", "transfer"] },
+        "categoryId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "description": { "type": "string" },
+        "source": { "type": "string", "enum": ["manual", "import", "recurring"] },
+        "linkedGoalId": { "type": "string" },
+        "linkedObligationId": { "type": "string" },
+        "aiSuggestedCategory": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "date", "amount", "type", "categoryId", "accountId", "description", "source", "createdAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "A financial goal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "targetDate": { "type": "string", "format": "date-time" },
+        "monthlyContribution": { "type": "number" },
+        "autoTransfer": { "type": "boolean" },
+        "priority": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "completed", "cancelled"] },
+        "aiProjectedDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "name", "targetAmount", "currentAmount", "targetDate", "monthlyContribution", "autoTransfer", "priority", "status", "createdAt"]
+    },
+    "Obligation": {
+      "title": "Obligation",
+      "description": "A recurring financial obligation or debt.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["rent", "loan", "subscription", "debt", "other"] },
+        "amount": { "type": "number" },
+        "frequency": { "type": "string", "enum": ["monthly", "weekly", "quarterly", "once"] },
+        "nextPaymentDate": { "type": "string", "format": "date-time" },
+        "totalDebt": { "type": "number" },
+        "interestRate": { "type": "number" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "accountId": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "completed", "overdue"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "name", "type", "amount", "frequency", "nextPaymentDate", "accountId", "status", "createdAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "A monthly budget for a category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "month": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "limit": { "type": "number" },
+        "spent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "month", "categoryId", "limit", "spent", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles."
+    },
+    "/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User accounts."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Transaction categories."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Financial transactions."
+    },
+    "/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "Financial goals."
+    },
+    "/obligations/{obligationId}": {
+      "schema": { "$ref": "#/entities/Obligation" },
+      "description": "Financial obligations."
+    },
+    "/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "Monthly budgets."
+    }
+  }
+}
